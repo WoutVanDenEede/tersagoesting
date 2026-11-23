@@ -3494,6 +3494,24 @@ a.card {
     text-decoration: underline;
 }
 
+.form-foutmelding {
+    display: none;
+    margin-top: 16px;
+    padding: 14px 16px;
+    border: 1px solid #e0b4b4;
+    border-radius: var(--radius);
+    background: #fcf0f0;
+    color: #8a2b2b;
+    font-size: 0.95rem;
+    line-height: 1.5;
+}
+
+.form-foutmelding a {
+    color: inherit;
+    text-decoration: underline;
+    font-weight: 600;
+}
+
 .privacy-gate {
     display: none;
     position: fixed;

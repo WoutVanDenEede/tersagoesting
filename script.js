@@ -538,4 +538,98 @@ document.addEventListener('DOMContentLoaded', function () {
         formuleSelect.dispatchEvent(new Event('change'));
     }
 
+    // === Formulierverzending via formsubmit.co AJAX, met zichtbare foutmelding ===
+    // Vroeger werd het formulier als gewone POST verstuurd. Mislukte verzendingen
+    // (geblokkeerd door een adblocker/privacy-browser, of een netwerkfout) waren
+    // daardoor onzichtbaar: de aanvraag ging verloren zonder dat iemand het wist.
+    // Nu versturen we via fetch en tonen we een duidelijke fallback als het misgaat.
+    document.querySelectorAll('form[action*="formsubmit.co"]').forEach(function (form) {
+
+        function verbergFout() {
+            var box = form.querySelector('.form-foutmelding');
+            if (box) box.style.display = 'none';
+        }
+
+        function toonFout() {
+            var box = form.querySelector('.form-foutmelding');
+            if (!box) {
+                box = document.createElement('div');
+                box.className = 'form-foutmelding';
+                box.setAttribute('role', 'alert');
+                box.innerHTML = 'Oei, het versturen is niet gelukt. Dat ligt soms aan je browser, ' +
+                    'een adblocker of je internetverbinding. Mail ons gerust rechtstreeks op ' +
+                    '<a href="mailto:tersagoesting@gmail.com">tersagoesting@gmail.com</a> ' +
+                    '&mdash; dan komt je aanvraag zeker bij ons terecht.';
+                var btn = form.querySelector('button[type="submit"]');
+                if (btn && btn.parentNode) {
+                    btn.parentNode.insertBefore(box, btn.nextSibling);
+                } else {
+                    form.appendChild(box);
+                }
+            }
+            box.style.display = 'block';
+        }
+
+        function naarBedankt() {
+            var next = form.querySelector('[name="_next"]');
+            window.location.href = (next && next.value) ? next.value : 'bedankt.html';
+        }
+
+        form.addEventListener('submit', function (e) {
+            e.preventDefault();
+
+            // Browser-validatie (verplichte velden, e-mailformaat, privacy-akkoord)
+            if (!form.checkValidity()) {
+                form.reportValidity();
+                return;
+            }
+
+            // Spamval: een ingevuld verborgen veld wijst op een bot. Stil afhandelen
+            // zonder iets te versturen, zodat de bot geen foutsignaal krijgt.
+            var honey = form.querySelector('[name="_honey"]');
+            if (honey && honey.value.trim() !== '') {
+                naarBedankt();
+                return;
+            }
+
+            var btn = form.querySelector('button[type="submit"]');
+            var btnTekst = btn ? btn.innerHTML : '';
+            if (btn) { btn.disabled = true; btn.textContent = 'Versturen…'; }
+            verbergFout();
+
+            // Payload opbouwen; velden die de AJAX-verzending niet nodig heeft weglaten.
+            // _honey wordt niet meegestuurd, zodat autofill nooit een echte aanvraag
+            // onterecht als spam laat wegvallen aan de serverkant.
+            var data = new FormData(form);
+            data.delete('_honey');
+            data.delete('_next');
+
+            var endpoint = form.getAttribute('action').replace(
+                'https://formsubmit.co/',
+                'https://formsubmit.co/ajax/'
+            );
+
+            fetch(endpoint, {
+                method: 'POST',
+                body: data,
+                headers: { 'Accept': 'application/json' }
+            })
+            .then(function (res) {
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                return res.json();
+            })
+            .then(function (json) {
+                if (json && (json.success === 'true' || json.success === true)) {
+                    naarBedankt();
+                } else {
+                    throw new Error('Geen succes-antwoord');
+                }
+            })
+            .catch(function () {
+                if (btn) { btn.disabled = false; btn.innerHTML = btnTekst; }
+                toonFout();
+            });
+        });
+    });
+
 });
